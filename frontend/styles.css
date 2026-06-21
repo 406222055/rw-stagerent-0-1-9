@@ -264,6 +264,146 @@ button {
   max-width: 360px;
 }
 
+.tabs {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.tab {
+  background: #ffffff;
+  border: 1px solid #dfe5e9;
+  border-radius: 8px;
+  padding: 10px 20px;
+  font-size: 14px;
+  color: #43515f;
+  cursor: pointer;
+  min-height: auto;
+}
+
+.tab.active {
+  background: #245b6b;
+  color: #ffffff;
+  border-color: #245b6b;
+}
+
+.form-error {
+  margin-bottom: 14px;
+}
+
+.blocked-detail {
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  border-radius: 8px;
+  padding: 14px 16px;
+}
+
+.blocked-detail strong {
+  display: block;
+  color: #991b1b;
+  font-size: 15px;
+  margin-bottom: 10px;
+}
+
+.blocked-detail p {
+  margin: 6px 0;
+  color: #374151;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.blocked-detail p b {
+  color: #6b7280;
+}
+
+.blocked-tip {
+  margin-top: 10px !important;
+  padding-top: 10px;
+  border-top: 1px dashed #fecaca;
+  color: #b91c1c !important;
+  font-weight: 500;
+}
+
+.blacklist-records {
+  display: grid;
+  gap: 12px;
+}
+
+.blacklist-item {
+  border: 1px solid #dfe5e9;
+  border-radius: 8px;
+  padding: 14px;
+  display: grid;
+  gap: 10px;
+}
+
+.blacklist-item.active {
+  border-left: 4px solid #dc2626;
+  background: #fffbfb;
+}
+
+.blacklist-item.released {
+  border-left: 4px solid #6b7280;
+  background: #fafafa;
+  opacity: 0.85;
+}
+
+.blacklist-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: flex-start;
+}
+
+.blacklist-head h3 {
+  font-size: 16px;
+}
+
+.bl-id {
+  color: #8b97a3;
+  font-size: 12px;
+  margin-top: 4px;
+}
+
+.bl-status.active {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+.bl-status.released {
+  background: #e5e7eb;
+  color: #4b5563;
+}
+
+.bl-info p {
+  margin: 5px 0;
+  color: #374151;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.bl-info p b {
+  color: #6b7280;
+  font-weight: 500;
+}
+
+.bl-time {
+  color: #8b97a3 !important;
+  font-size: 12px !important;
+}
+
+.bl-release {
+  background: #f3f4f6;
+  border-radius: 6px;
+  padding: 10px 12px;
+  margin-top: 4px;
+}
+
+textarea {
+  min-height: 72px;
+  resize: vertical;
+}
+
 @media (max-width: 900px) {
   .layout, .metrics {
     grid-template-columns: 1fr;

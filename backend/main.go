@@ -80,12 +80,6 @@ type Order struct {
 	UpdatedAt      string          `json:"updatedAt"`
 }
 
-type StoreData struct {
-	NextID    int         `json:"nextId"`
-	Inventory []Equipment `json:"inventory"`
-	Orders    []Order     `json:"orders"`
-}
-
 type App struct {
 	mu       sync.Mutex
 	dataPath string
@@ -126,10 +120,45 @@ type Dashboard struct {
 	DepositHeld  float64 `json:"depositHeld"`
 }
 
+type BlacklistEntry struct {
+	ID            string `json:"id"`
+	ClientName    string `json:"clientName"`
+	Reason        string `json:"reason"`
+	SourceOrder   string `json:"sourceOrder"`
+	Active        bool   `json:"active"`
+	ReleaseReason string `json:"releaseReason"`
+	CreatedAt     string `json:"createdAt"`
+	ReleasedAt    string `json:"releasedAt"`
+}
+
 type Overview struct {
-	Inventory []Equipment `json:"inventory"`
-	Orders    []Order     `json:"orders"`
-	Dashboard Dashboard   `json:"dashboard"`
+	Inventory []Equipment      `json:"inventory"`
+	Orders    []Order          `json:"orders"`
+	Dashboard Dashboard        `json:"dashboard"`
+	Blacklist []BlacklistEntry `json:"blacklist"`
+}
+
+type StoreData struct {
+	NextID    int              `json:"nextId"`
+	Inventory []Equipment      `json:"inventory"`
+	Orders    []Order          `json:"orders"`
+	Blacklist []BlacklistEntry `json:"blacklist"`
+}
+
+type AddBlacklistRequest struct {
+	ClientName  string `json:"clientName"`
+	Reason      string `json:"reason"`
+	SourceOrder string `json:"sourceOrder"`
+}
+
+type ReleaseBlacklistRequest struct {
+	Reason string `json:"reason"`
+}
+
+type BlacklistError struct {
+	ClientName  string `json:"clientName"`
+	Reason      string `json:"reason"`
+	SourceOrder string `json:"sourceOrder"`
 }
 
 func main() {
@@ -142,6 +171,8 @@ func main() {
 	mux.HandleFunc("/api/overview", app.handleOverview)
 	mux.HandleFunc("/api/orders", app.handleOrders)
 	mux.HandleFunc("/api/orders/", app.handleOrderAction)
+	mux.HandleFunc("/api/blacklist", app.handleBlacklist)
+	mux.HandleFunc("/api/blacklist/", app.handleBlacklistAction)
 	mux.Handle("/", http.FileServer(http.Dir(filepath.Join(baseDir, "..", "frontend"))))
 	log.Printf("stage-rent listening on http://%s", listenAddr)
 	if err := http.ListenAndServe(listenAddr, mux); err != nil {
@@ -194,6 +225,9 @@ func (a *App) load() error {
 	if a.data.NextID == 0 {
 		a.data.NextID = len(a.data.Orders) + 1
 	}
+	if a.data.Blacklist == nil {
+		a.data.Blacklist = []BlacklistEntry{}
+	}
 	return nil
 }
 
@@ -231,6 +265,7 @@ func seedData() StoreData {
 				Events: []Event{{At: now, Action: "创建订单", Note: "巡演设备租赁"}, {At: now, Action: "确认出库", Note: "现场已签收"}, {At: now, Action: "归还登记", Note: "1 块 LED 屏模块破损"}},
 			},
 		},
+		Blacklist: []BlacklistEntry{},
 	}
 }
 
@@ -246,7 +281,7 @@ func (a *App) handleOverview(w http.ResponseWriter, r *http.Request) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	a.recalculateAllLocked()
-	writeJSON(w, Overview{Inventory: a.data.Inventory, Orders: sortedOrders(a.data.Orders), Dashboard: a.dashboardLocked()})
+	writeJSON(w, Overview{Inventory: a.data.Inventory, Orders: sortedOrders(a.data.Orders), Dashboard: a.dashboardLocked(), Blacklist: sortedBlacklist(a.data.Blacklist)})
 }
 
 func (a *App) handleOrders(w http.ResponseWriter, r *http.Request) {
@@ -261,6 +296,11 @@ func (a *App) handleOrders(w http.ResponseWriter, r *http.Request) {
 	}
 	a.mu.Lock()
 	defer a.mu.Unlock()
+	blacklistEntry := a.findActiveBlacklistLocked(strings.TrimSpace(req.ClientName))
+	if blacklistEntry != nil {
+		writeBlacklistError(w, *blacklistEntry)
+		return
+	}
 	order, err := a.createOrderLocked(req)
 	if err != nil {
 		writeError(w, http.StatusBadRequest, err.Error())
@@ -607,9 +647,10 @@ func lineQuantity(lines []EquipmentLine, id string) int {
 }
 
 func sortedOrders(orders []Order) []Order {
-	copied := append([]Order(nil), orders...)
-	sort.Slice(copied, func(i, j int) bool { return copied[i].ID > copied[j].ID })
-	return copied
+	result := make([]Order, 0, len(orders))
+	result = append(result, orders...)
+	sort.Slice(result, func(i, j int) bool { return result[i].ID > result[j].ID })
+	return result
 }
 
 func round(v float64) float64 {
@@ -627,9 +668,153 @@ func writeError(w http.ResponseWriter, status int, message string) {
 	_ = json.NewEncoder(w).Encode(map[string]string{"error": message})
 }
 
+func writeBlacklistError(w http.ResponseWriter, entry BlacklistEntry) {
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.WriteHeader(http.StatusForbidden)
+	_ = json.NewEncoder(w).Encode(map[string]interface{}{
+		"error":       "客户已在黑名单中，拒绝创建订单",
+		"clientName":  entry.ClientName,
+		"reason":      entry.Reason,
+		"sourceOrder": entry.SourceOrder,
+		"blacklisted": true,
+	})
+}
+
 func parseAmount(value string) float64 {
 	amount, _ := strconv.ParseFloat(value, 64)
 	return amount
 }
 
 var _ = parseAmount
+
+func (a *App) handleBlacklist(w http.ResponseWriter, r *http.Request) {
+	if r.Method == http.MethodGet {
+		a.mu.Lock()
+		defer a.mu.Unlock()
+		writeJSON(w, sortedBlacklist(a.data.Blacklist))
+		return
+	}
+	if r.Method != http.MethodPost {
+		writeError(w, http.StatusMethodNotAllowed, "只支持 GET 或 POST")
+		return
+	}
+	var req AddBlacklistRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeError(w, http.StatusBadRequest, "请求格式不正确")
+		return
+	}
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	entry, err := a.addBlacklistLocked(req)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	writeJSON(w, entry)
+}
+
+func (a *App) handleBlacklistAction(w http.ResponseWriter, r *http.Request) {
+	parts := strings.Split(strings.TrimPrefix(r.URL.Path, "/api/blacklist/"), "/")
+	if len(parts) != 2 || parts[1] != "release" {
+		writeError(w, http.StatusNotFound, "黑名单操作不存在")
+		return
+	}
+	if r.Method != http.MethodPost {
+		writeError(w, http.StatusMethodNotAllowed, "只支持 POST")
+		return
+	}
+	id := parts[0]
+	var req ReleaseBlacklistRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeError(w, http.StatusBadRequest, "请求格式不正确")
+		return
+	}
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	entry, err := a.releaseBlacklistLocked(id, req.Reason)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	writeJSON(w, entry)
+}
+
+func (a *App) addBlacklistLocked(req AddBlacklistRequest) (BlacklistEntry, error) {
+	clientName := strings.TrimSpace(req.ClientName)
+	reason := strings.TrimSpace(req.Reason)
+	if clientName == "" {
+		return BlacklistEntry{}, errors.New("客户名称不能为空")
+	}
+	if reason == "" {
+		return BlacklistEntry{}, errors.New("拦截原因不能为空")
+	}
+	existing := a.findActiveBlacklistLocked(clientName)
+	if existing != nil {
+		return BlacklistEntry{}, errors.New("该客户已在黑名单中")
+	}
+	now := time.Now().Format(time.RFC3339)
+	entry := BlacklistEntry{
+		ID:            fmt.Sprintf("BL-%04d", a.data.NextID),
+		ClientName:    clientName,
+		Reason:        reason,
+		SourceOrder:   strings.TrimSpace(req.SourceOrder),
+		Active:        true,
+		ReleaseReason: "",
+		CreatedAt:     now,
+		ReleasedAt:    "",
+	}
+	a.data.NextID++
+	a.data.Blacklist = append(a.data.Blacklist, entry)
+	if err := a.saveLocked(); err != nil {
+		return BlacklistEntry{}, err
+	}
+	return entry, nil
+}
+
+func (a *App) releaseBlacklistLocked(id string, reason string) (BlacklistEntry, error) {
+	releaseReason := strings.TrimSpace(reason)
+	if releaseReason == "" {
+		return BlacklistEntry{}, errors.New("解除原因不能为空")
+	}
+	index := a.findBlacklistIndexLocked(id)
+	if index < 0 {
+		return BlacklistEntry{}, errors.New("黑名单记录不存在")
+	}
+	entry := &a.data.Blacklist[index]
+	if !entry.Active {
+		return BlacklistEntry{}, errors.New("该记录已解除")
+	}
+	now := time.Now().Format(time.RFC3339)
+	entry.Active = false
+	entry.ReleaseReason = releaseReason
+	entry.ReleasedAt = now
+	if err := a.saveLocked(); err != nil {
+		return BlacklistEntry{}, err
+	}
+	return *entry, nil
+}
+
+func (a *App) findActiveBlacklistLocked(clientName string) *BlacklistEntry {
+	for i := range a.data.Blacklist {
+		if a.data.Blacklist[i].Active && a.data.Blacklist[i].ClientName == clientName {
+			return &a.data.Blacklist[i]
+		}
+	}
+	return nil
+}
+
+func (a *App) findBlacklistIndexLocked(id string) int {
+	for i := range a.data.Blacklist {
+		if a.data.Blacklist[i].ID == id {
+			return i
+		}
+	}
+	return -1
+}
+
+func sortedBlacklist(list []BlacklistEntry) []BlacklistEntry {
+	result := make([]BlacklistEntry, 0, len(list))
+	result = append(result, list...)
+	sort.Slice(result, func(i, j int) bool { return result[i].CreatedAt > result[j].CreatedAt })
+	return result
+}

@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>舞台设备租赁结算系统</title>
-  <link rel="stylesheet" href="./styles.css">
+  <link rel="stylesheet" href="./styles.css?v=20250701">
 </head>
 <body>
   <main class="shell">
@@ -18,9 +18,15 @@
 
     <section class="metrics" id="metrics"></section>
 
-    <section class="layout">
+    <nav class="tabs">
+      <button class="tab active" data-tab="orders">订单管理</button>
+      <button class="tab" data-tab="blacklist">客户黑名单</button>
+    </nav>
+
+    <section class="layout" id="tab-orders">
       <form id="orderForm" class="panel">
         <h2>新建租赁订单</h2>
+        <div id="orderFormError" class="form-error" hidden></div>
         <label>客户名称<input name="clientName" required value="星河文化"></label>
         <label>活动名称<input name="eventName" required value="品牌路演"></label>
         <div class="two">
@@ -54,9 +60,31 @@
         <div id="orders" class="orders"></div>
       </section>
     </section>
+
+    <section class="layout" id="tab-blacklist" hidden>
+      <form id="blacklistForm" class="panel">
+        <h2>新增黑名单</h2>
+        <label>客户名称<input name="clientName" required placeholder="输入客户名称"></label>
+        <label>拦截原因<textarea name="reason" required rows="3" placeholder="如：设备损坏拒不赔偿、拒付逾期费等"></textarea></label>
+        <label>来源订单号<input name="sourceOrder" placeholder="选填，关联订单号"></label>
+        <button class="primary" type="submit">加入黑名单</button>
+      </form>
+
+      <section class="panel">
+        <div class="section-head">
+          <h2>黑名单记录</h2>
+          <select id="blacklistFilter">
+            <option value="">全部记录</option>
+            <option value="active">生效中</option>
+            <option value="released">已解除</option>
+          </select>
+        </div>
+        <div id="blacklistRecords" class="blacklist-records"></div>
+      </section>
+    </section>
   </main>
 
   <div id="toast" class="toast" hidden></div>
-  <script src="./app.js"></script>
+  <script src="./app.js?v=20250701"></script>
 </body>
 </html>

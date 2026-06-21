@@ -1,5 +1,5 @@
 {
-  "nextId": 3,
+  "nextId": 4,
   "inventory": [
     {
       "id": "truss-01",
@@ -56,27 +56,52 @@
           "quantity": 4
         }
       ],
-      "charges": null,
+      "charges": [
+        {
+          "label": "设备租金",
+          "amount": 4080
+        },
+        {
+          "label": "运输费",
+          "amount": 800
+        },
+        {
+          "label": "搭建费",
+          "amount": 1500
+        },
+        {
+          "label": "损耗扣款",
+          "amount": 0
+        },
+        {
+          "label": "逾期费",
+          "amount": 0
+        },
+        {
+          "label": "优惠减免",
+          "amount": -300
+        }
+      ],
       "damageFee": 0,
       "overdueFee": 0,
       "refundAmount": 0,
-      "payableAmount": 0,
+      "payableAmount": 6080,
       "cancelFee": 0,
       "settlementNote": "",
       "events": [
         {
-          "at": "2026-06-21T14:19:50+08:00",
+          "at": "2026-06-21T15:29:01+08:00",
           "action": "创建订单",
           "note": "客户已支付押金"
         },
         {
-          "at": "2026-06-21T14:19:50+08:00",
+          "at": "2026-06-21T15:29:01+08:00",
           "action": "确认出库",
           "note": "设备已锁定库存"
         }
       ],
-      "createdAt": "2026-06-21T14:19:50+08:00",
-      "updatedAt": "2026-06-21T14:19:50+08:00"
+      "createdAt": "2026-06-21T15:29:01+08:00",
+      "updatedAt": "2026-06-21T15:29:01+08:00"
     },
     {
       "id": "SR-0002",
@@ -99,32 +124,69 @@
           "quantity": 8
         }
       ],
-      "charges": null,
+      "charges": [
+        {
+          "label": "设备租金",
+          "amount": 4860
+        },
+        {
+          "label": "运输费",
+          "amount": 1200
+        },
+        {
+          "label": "搭建费",
+          "amount": 2600
+        },
+        {
+          "label": "损耗扣款",
+          "amount": 900
+        },
+        {
+          "label": "逾期费",
+          "amount": 0
+        },
+        {
+          "label": "优惠减免",
+          "amount": -0
+        }
+      ],
       "damageFee": 900,
       "overdueFee": 0,
       "refundAmount": 0,
-      "payableAmount": 0,
+      "payableAmount": 9560,
       "cancelFee": 0,
       "settlementNote": "",
       "events": [
         {
-          "at": "2026-06-21T14:19:50+08:00",
+          "at": "2026-06-21T15:29:01+08:00",
           "action": "创建订单",
           "note": "巡演设备租赁"
         },
         {
-          "at": "2026-06-21T14:19:50+08:00",
+          "at": "2026-06-21T15:29:01+08:00",
           "action": "确认出库",
           "note": "现场已签收"
         },
         {
-          "at": "2026-06-21T14:19:50+08:00",
+          "at": "2026-06-21T15:29:01+08:00",
           "action": "归还登记",
           "note": "1 块 LED 屏模块破损"
         }
       ],
-      "createdAt": "2026-06-21T14:19:50+08:00",
-      "updatedAt": "2026-06-21T14:19:50+08:00"
+      "createdAt": "2026-06-21T15:29:01+08:00",
+      "updatedAt": "2026-06-21T15:29:01+08:00"
+    }
+  ],
+  "blacklist": [
+    {
+      "id": "BL-0003",
+      "clientName": "BadClient",
+      "reason": "Damage not paid",
+      "sourceOrder": "SR-9999",
+      "active": false,
+      "releaseReason": "Client has paid damages",
+      "createdAt": "2026-06-21T15:29:15+08:00",
+      "releasedAt": "2026-06-21T15:29:37+08:00"
     }
   ]
 }
